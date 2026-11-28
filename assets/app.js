@@ -95,14 +95,28 @@
 
   /* ---------- صوت واهتزاز ---------- */
   let actx = null;
-  function beep(freq, dur) {
+  function unlockAudio() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      if (!actx || actx.state === "closed") actx = new AC(); if (actx.state === "suspended") actx.resume();
-      const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = freq; o.connect(g); g.connect(actx.destination); g.gain.value = 0.15; o.start(); o.stop(actx.currentTime + dur);
+      if (!actx || actx.state === "closed") actx = new AC();
+      if (actx.state === "suspended") actx.resume();
     } catch (e) { /* لا شيء */ }
   }
-  const feedback = k => { beep({ ok: 880, dup: 330, bad: 180 }[k], { ok: .12, dup: .25, bad: .35 }[k]); try { navigator.vibrate && navigator.vibrate({ ok: 60, dup: [40, 40, 40], bad: 200 }[k]); } catch (e) { /* لا شيء */ } };
+  function beep(freq, dur, delay = 0) {
+    try {
+      unlockAudio(); if (!actx) return;
+      const t0 = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = freq; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.22, t0); g.gain.exponentialRampToValueAtTime(0.01, t0 + dur);
+      o.start(t0); o.stop(t0 + dur);
+    } catch (e) { /* لا شيء */ }
+  }
+  const feedback = k => {
+    if (k === "ok") { beep(880, .09, 0); beep(1175, .14, .09); }
+    else if (k === "dup") { beep(370, .12, 0); beep(310, .18, .14); }
+    else { beep(200, .15, 0); beep(150, .24, .16); }
+    try { navigator.vibrate && navigator.vibrate({ ok: 60, dup: [40, 40, 40], bad: 220 }[k]); } catch (e) { /* لا شيء */ }
+  };
 
   /* ---------- تسجيل الحضور ---------- */
   function register(id) {
@@ -142,7 +156,7 @@
 
   function showResult(r) {
     const vp = $("#viewport"); vp.classList.remove("is-ok", "is-dup", "is-bad"); vp.classList.add("is-" + r.k);
-    clearTimeout(showResult.a); showResult.a = setTimeout(() => vp.classList.remove("is-ok", "is-dup", "is-bad"), 1500);
+    clearTimeout(showResult.a); showResult.a = setTimeout(() => vp.classList.remove("is-ok", "is-dup", "is-bad"), 2000);
     renderPcCard(r); $("#res").innerHTML = resHTML(r); clearTimeout(showResult.b); showResult.b = setTimeout(() => { $("#res").innerHTML = ""; }, 4500);
     renderAll();
   }
@@ -174,6 +188,7 @@
   }
   const QR_HELP = "تعذّر تحميل مكوّن قراءة QR على هذا المتصفح. استخدم «من صورة» أو «تسجيل يدوي»، أو ضع الملف assets/vendor/jsQR.js (راجع دليل الإعداد).";
   async function startCam() {
+    unlockAudio();
     if (scanning) return;
     const msg = $("#camMsg");
     if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg.textContent = "المتصفح يمنع الكاميرا في هذا العرض. افتح التطبيق عبر رابط HTTPS (مثل رابط Netlify)."; return; }
@@ -530,7 +545,7 @@
   const cloud = { cfg: { on: true, auto: true, url: "", org: "" }, pending: {}, busy: false, last: "", err: "" };
   function loadCloud() {
     const c = store.get("cloud_cfg", null) || {};
-    cloud.cfg = { on: c.on !== false, auto: c.auto !== false, url: String(c.url || CFG.cloud.url || "").trim().replace(/\/+$/, ""), org: String(c.org || CFG.cloud.org || "").trim() };
+    cloud.cfg = { on: true, auto: c.auto === true, url: String(c.url || CFG.cloud.url || "").trim().replace(/\/+$/, ""), org: String(c.org || CFG.cloud.org || "").trim() };
     cloud.pending = store.get("sync_pending2", {}) || {}; rawDel("sync_pending");
   }
   const cloudReady = () => cloud.cfg.on && /^https:\/\//.test(cloud.cfg.url) && cloud.cfg.org;
@@ -610,11 +625,13 @@
         delete cloud.pending[d]; savePending(); rawSet("synced:" + d, "1");
       }
       if (pulled) renderAll();
-      cloud.last = hhmm(); if (!silent && !cloud.err) toast("تم رفع الحضور ✓");
+      cloud.last = hhmm(); cloud.lastCount = Object.keys(att).length;
+      try { store.set("last_up", { d: date, t: cloud.last, c: cloud.lastCount }); } catch (e) {}
+      if (!silent && !cloud.err) toast(`تم رفع آخر حضور (${cloud.lastCount} تلميذ) الساعة ${cloud.last} ✓`);
     } catch (e) { cloud.err = "تعذّر الرفع — تحقّق من الرابط وقواعد Firebase"; if (!silent) toast(cloud.err); }
     cloud.busy = false; renderSync(); if (view === "reports") renderCloudPanel();
   }
-  setInterval(async () => { if (document.hidden || !roster || !cloudReady() || !navigator.onLine || cloud.busy) return; try { if (await pullDay(date)) renderAll(); } catch (e) { /* لاحقًا */ } }, 20000);
+  setInterval(async () => { if (document.hidden || !roster || !cloudReady() || !cloud.cfg.auto || !navigator.onLine || cloud.busy) return; try { if (await pullDay(date)) renderAll(); } catch (e) { /* لاحقًا */ } }, 20000);
   function renderSync() {
     const p = $("#syncPill"), n = Object.keys(cloud.pending).length; let cls = "", txt = "غير مفعّلة";
     if (cloudReady()) {
@@ -628,7 +645,9 @@
     /* شريط المزامنة في شاشة المسح */
     const bar = $("#syncbar"), btn = $("#sbBtn"), ready = cloudReady();
     bar.className = "syncbar " + cls;
-    $("#sbTxt").textContent = ready ? (cls === "ok" && cloud.last ? `${txt} • آخر رفع ${cloud.last}` : txt) : "المزامنة غير مفعّلة";
+    const lu = store.get("last_up", null);
+    const upInfo = lu && lu.d === date ? `تم رفع آخر حضور (${lu.c} تلميذ) الساعة ${lu.t}` : (cloud.last ? `آخر رفع ${cloud.last}` : (cloud.cfg.auto ? txt : "جاهز للرفع اليدوي"));
+    $("#sbTxt").textContent = ready ? (cls === "ok" || !cloud.cfg.auto ? upInfo : txt) : "المزامنة غير مفعّلة";
     $("#sbIc").innerHTML = `<use href="#${ready && cls !== "no" ? "i-cloud" : "i-cloud-off"}"/>`;
     btn.disabled = ready && cloud.busy;
     btn.className = "btn " + (!ready || n ? "primary" : "tonal");
@@ -693,15 +712,14 @@
     const c = cloud.cfg;
     sheet.open("المزامنة مع الإدارة", `
       <div class="cell static note" style="border-radius:14px;margin-bottom:14px"><span class="cell-ic ok">${icon("i-shield")}</span><span class="cell-t"><small>يُرفع الرقم التسلسلي للتلميذ ووقت الحضور وتاريخه وأعداد الأقسام فقط. الأسماء وتواريخ الميلاد لا تُرفع أبدًا، وتُبنى الأسماء في التقرير من القائمة المحلية على كل جهاز.</small></span></div>
-      <label class="check"><input type="checkbox" id="clOn"${c.on ? " checked" : ""}> تفعيل رفع ملخص الحضور</label>
-      <label class="check"><input type="checkbox" id="clAuto"${c.auto ? " checked" : ""}> رفع تلقائي عند توفر الإنترنت</label>
+      <label class="check"><input type="checkbox" id="clAuto"${c.auto ? " checked" : ""}> رفع تلقائي في الخلفية (وإلا يبقى الرفع يدوياً بزر «رفع الحضور»)</label>
       <label class="field" style="margin-top:8px"><span>رابط قاعدة البيانات (Firebase Realtime Database)</span><input id="clUrl" type="text" dir="ltr" value="${esc(c.url)}" placeholder="https://your-project-default-rtdb.firebaseio.com"></label>
       <label class="field"><span>رمز المؤسسة (مسار الحفظ)</span><input id="clOrg" type="text" dir="ltr" value="${esc(c.org)}" placeholder="malek_bennabi_2026"></label>
       <div class="row-actions"><button type="button" class="btn primary" id="clSave">حفظ واختبار الاتصال</button></div>`, b => {
       $("#clSave", b).onclick = async () => {
         const url = $("#clUrl", b).value.trim().replace(/\/+$/, ""), org = $("#clOrg", b).value.trim().replace(/[^A-Za-z0-9_-]/g, "");
         if (url && !/^https:\/\//.test(url)) return toast("يجب أن يبدأ رابط Firebase بـ https://");
-        cloud.cfg = { on: $("#clOn", b).checked, auto: $("#clAuto", b).checked, url, org: org || cloud.cfg.org }; store.set("cloud_cfg", cloud.cfg);
+        cloud.cfg = { on: true, auto: $("#clAuto", b).checked, url, org: org || cloud.cfg.org }; store.set("cloud_cfg", cloud.cfg);
         if (!cloudReady()) { sheet.close(); renderAll(); return toast("تم حفظ الإعدادات"); }
         try {
           const r = await fetch(cloudUrl("/_ping.json"), { method: "GET" });
@@ -737,7 +755,7 @@
   matchMedia("(prefers-color-scheme:dark)").addEventListener && matchMedia("(prefers-color-scheme:dark)").addEventListener("change", applyTheme);
   function renderSettings() {
     $("#setSupVal").textContent = supName || "غير محدد";
-    $("#setCloudVal").textContent = !cloudReady() ? "غير مفعّل" : cloud.cfg.auto ? "مفعّل — رفع تلقائي" : "مفعّل — رفع يدوي";
+    $("#setCloudVal").textContent = !cloudReady() ? "غير مربوط" : cloud.cfg.auto ? "رفع تلقائي في الخلفية" : "رفع يدوي بزر «رفع الحضور»";
     const lb = rawGet("last_backup"); $("#setBackupVal").textContent = lb ? "آخر نسخة: " + new Date(lb).toLocaleDateString("ar-DZ-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }) : "لم تُنشأ نسخة بعد";
     $("#setInstall").hidden = isStandalone() || !(state.installEvt || /iphone|ipad|ipod|android/i.test(navigator.userAgent)); $("#ver").textContent = CFG.version;
   }

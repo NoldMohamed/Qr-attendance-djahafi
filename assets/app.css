@@ -432,3 +432,11 @@ details.p-byclass .byclass{padding:0 16px 10px}
  .viewport:not(.cam-on){display:none!important}
  .scanner.cam-active .pc-card{display:none}
 }
+
+@media (max-width:560px){.quick .btn{white-space:nowrap;font-size:13px;padding:10px 8px}}
+
+.viewport.is-ok{border-color:#1b8a5a!important;box-shadow:0 0 0 5px rgba(27,138,90,.45),inset 0 0 36px rgba(79,212,154,.45)!important}
+.viewport.is-dup{border-color:#d98a18!important;box-shadow:0 0 0 5px rgba(217,138,24,.45),inset 0 0 36px rgba(255,209,102,.4)!important}
+.viewport.is-bad{border-color:#c0392b!important;box-shadow:0 0 0 5px rgba(192,57,43,.5),inset 0 0 36px rgba(255,107,107,.45)!important}
+.viewport.is-ok .frame i,.viewport.is-dup .frame i,.viewport.is-bad .frame i{border-width:5px}
+.res .rt b{font-size:22px!important;white-space:normal!important;line-height:1.25!important}
