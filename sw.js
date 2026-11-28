@@ -1,8 +1,8 @@
-/* Service Worker — غيّر رقم الإصدار عند كل تحديث ليصل التحديث للأجهزة */
-const VERSION = "canteen-v10-2.3.3";
+/* Service Worker — تحديث تلقائي عند توفر الإنترنت وعمل فوري من الكاش عند انقطاعه */
+const VERSION = "canteen-v10-2.3.6";
 const PRECACHE = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png",
   "assets/app.css", "assets/config.js", "assets/roster.enc.js", "assets/export.js", "assets/app.js"];
-const OPTIONAL = ["assets/vendor/jsQR.js"];               // يُخزَّن إن وُجد
+const OPTIONAL = ["assets/vendor/jsQR.js"];
 const EXTERNAL = /^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)$/;
 
 self.addEventListener("install", e => {
@@ -19,20 +19,41 @@ self.addEventListener("activate", e => {
     await self.clients.claim();
   })());
 });
+
+async function netFirst(req, fallbackKey) {
+  const ctrl = new AbortController();
+  const tm = setTimeout(() => ctrl.abort(), 2500);
+  try {
+    const res = await fetch(req, { cache: "no-cache", signal: ctrl.signal });
+    clearTimeout(tm);
+    if (res && res.ok) {
+      const cl = res.clone();
+      caches.open(VERSION).then(c => c.put(fallbackKey || req, cl));
+      return res;
+    }
+  } catch (e) { clearTimeout(tm); }
+  const hit = await caches.match(fallbackKey || req);
+  return hit || fetch(req);
+}
+
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET") return;
-  if (url.hostname.endsWith("firebasedatabase.app") || url.hostname.endsWith("firebaseio.com")) return;   // لا تُخزَّن بيانات السحابة
+  if (url.hostname.endsWith("firebasedatabase.app") || url.hostname.endsWith("firebaseio.com")) return;
   if (url.origin === location.origin) {
-    if (req.mode === "navigate") {                          // الصفحة: الشبكة أولاً ثم النسخة المخزّنة
-      e.respondWith(fetch(req).then(r => { const cl = r.clone(); caches.open(VERSION).then(c => c.put("index.html", cl)); return r; }).catch(() => caches.match("index.html")));
+    if (req.mode === "navigate") {
+      e.respondWith(netFirst(req, "index.html"));
       return;
     }
-    e.respondWith(caches.match(req).then(hit => {            // الملفات: المخزّن أولاً مع تحديث في الخلفية
+    if (/\.(js|css|html)$/.test(url.pathname)) {
+      e.respondWith(netFirst(req));
+      return;
+    }
+    e.respondWith(caches.match(req).then(hit => {
       const net = fetch(req).then(r => { if (r.ok) { const cl = r.clone(); caches.open(VERSION).then(c => c.put(req, cl)); } return r; }).catch(() => hit);
       return hit || net;
     }));
-  } else if (EXTERNAL.test(url.hostname)) {                  // خطوط ومكتبات خارجية: تُخزَّن بعد أول استعمال
+  } else if (EXTERNAL.test(url.hostname)) {
     e.respondWith(caches.open(VERSION).then(async c => {
       const hit = await c.match(req);
       const net = fetch(req).then(r => { if (r.ok || r.type === "opaque") c.put(req, r.clone()); return r; }).catch(() => hit);

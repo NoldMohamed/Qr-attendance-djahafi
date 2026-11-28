@@ -588,7 +588,7 @@
         delete cloud.pending[d]; savePending(); rawSet("synced:" + d, "1");
       }
       if (pulled) renderAll();
-      cloud.last = hhmm(); if (!silent && !cloud.err) toast("تمت المزامنة");
+      cloud.last = hhmm(); if (!silent && !cloud.err) toast("تم رفع الحضور ✓");
     } catch (e) { cloud.err = "تعذّر الرفع — تحقّق من الرابط وقواعد Firebase"; if (!silent) toast(cloud.err); }
     cloud.busy = false; renderSync(); if (view === "reports") renderCloudPanel();
   }
@@ -610,7 +610,7 @@
     $("#sbIc").innerHTML = `<use href="#${ready && cls !== "no" ? "i-cloud" : "i-cloud-off"}"/>`;
     btn.disabled = ready && cloud.busy;
     btn.className = "btn " + (!ready || n ? "primary" : "tonal");
-    $("#sbLbl").textContent = !ready ? "إعداد المزامنة" : cloud.busy ? "جارٍ الرفع…" : n ? "رفع التقرير" : "مزامنة الآن";
+    $("#sbLbl").textContent = !ready ? "إعداد المزامنة" : cloud.busy ? "جارٍ الرفع…" : n ? "رفع التقرير" : "رفع الحضور";
   }
   function syncClick() { if (!cloudReady()) return cloudSheet(); cloud.pending[date] = 1; savePending(); syncNow(false); }
   $("#sbBtn").onclick = syncClick;
@@ -618,9 +618,31 @@
     const el = $("#cloudBody");
     if (!cloudReady()) { el.innerHTML = `<div class="cloud-stat">${icon("i-cloud-off")}<span>المزامنة غير مفعّلة</span></div><button type="button" class="btn tonal block" id="cldCfg">${icon("i-settings")}إعداد المزامنة</button>`; $("#cldCfg").onclick = cloudSheet; return; }
     const n = Object.keys(cloud.pending).length, st = cloud.busy ? "جارٍ الرفع…" : cloud.err ? cloud.err : !navigator.onLine ? "بلا اتصال بالإنترنت" : n ? `بانتظار رفع ${n} يوم` : "آخر ملخص مرفوع" + (cloud.last ? " الساعة " + cloud.last : "") + " ✓";
-    el.innerHTML = `<div class="cloud-stat">${icon(navigator.onLine && !cloud.err ? "i-cloud" : "i-cloud-off")}<span>${esc(st)}</span></div><div class="cloud-btns"><button type="button" class="btn primary" id="cldUp"${cloud.busy ? " disabled" : ""}>${icon("i-flip")}مزامنة الآن</button><button type="button" class="btn tonal" id="cldList">${icon("i-chart")}تقارير الإدارة</button></div>`;
+    el.innerHTML = `<div class="cloud-stat">${icon(navigator.onLine && !cloud.err ? "i-cloud" : "i-cloud-off")}<span>${esc(st)}</span></div><div class="cloud-btns"><button type="button" class="btn primary" id="cldUp"${cloud.busy ? " disabled" : ""}>${icon("i-flip")}رفع الحضور</button><button type="button" class="btn tonal" id="cldList">${icon("i-chart")}تقارير الإدارة</button></div>`;
     $("#cldUp").onclick = () => { cloud.pending[date] = 1; savePending(); syncNow(false); }; $("#cldList").onclick = cloudList;
   }
+
+  async function pullAllFromCloud() {
+    if (!cloudReady()) return cloudSheet();
+    if (!navigator.onLine) return toast("لا يوجد اتصال بالإنترنت");
+    const btn = $("#pullAllBtn"); btn.disabled = true; const oldTxt = btn.textContent; btn.textContent = "جارٍ الجلب…";
+    try {
+      const r = await fetch(cloudUrl(".json?orderBy=%22%24key%22&limitToLast=60"));
+      if (!r.ok) throw new Error("HTTP_" + r.status);
+      const data = (await r.json()) || {}, keys = Object.keys(data);
+      let updated = 0;
+      for (const k of keys) {
+        const x = data[k] || {};
+        if (x.sup && x.sup !== "المشرف") rawSet("sup:" + k, x.sup);
+        try { if (await pullDay(k)) updated++; rawSet("synced:" + k, "1"); } catch (e) { /* نكمل */ }
+      }
+      renderAll();
+      toast(updated ? `تم جلب وتحديث ${updated} تقرير من السحابة` : (keys.length ? "جميع التقارير محدّثة بالفعل ✓" : "لا توجد تقارير في السحابة بعد"));
+    } catch (e) { toast("تعذّر جلب التقارير — تحقّق من الاتصال وقواعد Firebase"); }
+    btn.disabled = false; btn.textContent = oldTxt;
+  }
+  $("#pullAllBtn").onclick = pullAllFromCloud;
+
   async function cloudList() {
     if (!cloudReady()) return cloudSheet();
     if (!navigator.onLine) return toast("لا يوجد اتصال بالإنترنت");
@@ -841,8 +863,22 @@
   function registerSW() {
     if (!("serviceWorker" in navigator)) return;
     const had = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) { state.updated = true; renderNotices(); } });
-    navigator.serviceWorker.register("sw.js").catch(() => { /* لا شيء */ });
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!had || reloaded) return;
+      state.updated = true; renderNotices();
+      if (!sheetEl.open && !$("#confirm").open && !camStream) {
+        reloaded = true;
+        toast("تم تحديث التطبيق — جارٍ التفعيل…");
+        setTimeout(() => location.reload(), 700);
+      }
+    });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+      const chk = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      setTimeout(chk, 1500);
+      window.addEventListener("online", chk);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) chk(); });
+    }).catch(() => { /* لا شيء */ });
   }
 
   let started = false;
