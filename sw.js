@@ -1,5 +1,5 @@
 /* Service Worker — غيّر رقم الإصدار عند كل تحديث ليصل التحديث للأجهزة */
-const VERSION = "canteen-v10-2.3.1";
+const VERSION = "canteen-v10-2.3.3";
 const PRECACHE = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png",
   "assets/app.css", "assets/config.js", "assets/roster.enc.js", "assets/export.js", "assets/app.js"];
 const OPTIONAL = ["assets/vendor/jsQR.js"];               // يُخزَّن إن وُجد

@@ -737,7 +737,7 @@
   };
   $("#setRestoreList").onclick = async () => {
     if (!await ask({ title: "استعادة القائمة الأصلية؟", msg: "سيتم تجاهل كل الإضافات والتعديلات وحالات الحذف، واستعادة القائمة الأصلية للتلاميذ.", ok: "استعادة", danger: true })) return;
-    const orig = store.get("roster_orig", null);
+    const orig = store.get("roster_orig", null) || window.ROSTER_PLAIN;
     if (orig) { setRoster({ C: orig.C, S: orig.S, T: [], ns: 1 }); saveRoster(); fillClasses(); renderAll(); return toast("تمت استعادة القائمة الأصلية"); }
     sheet.open("رمز المؤسسة", `<p class="muted" style="margin-bottom:12px">أدخل رمز المؤسسة لفك تشفير القائمة الأصلية.</p><label class="field"><input id="rsPass" type="password" dir="ltr" autocapitalize="characters" placeholder="XXXXX-XXXXX"></label><p class="field-err" id="rsErr" hidden></p><div class="row-actions"><button type="button" class="btn primary" id="rsGo">استعادة</button></div>`, b => {
       $("#rsGo", b).onclick = async () => {
@@ -859,5 +859,7 @@
   /* ---------- الإقلاع ---------- */
   applyTheme(); loadFonts();
   const saved = store.get("roster", null);
-  if (saved && Array.isArray(saved.S) && Array.isArray(saved.C)) { setRoster(saved); start(); } else showLock();
+  if (saved && Array.isArray(saved.S) && Array.isArray(saved.C)) { setRoster(saved); start(); }
+  else if (window.ROSTER_PLAIN && Array.isArray(window.ROSTER_PLAIN.S)) { setRoster({ C: window.ROSTER_PLAIN.C, S: window.ROSTER_PLAIN.S, T: [], ns: 1 }); saveRoster(); start(); }
+  else showLock();
 })();
