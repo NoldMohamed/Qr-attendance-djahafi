@@ -7,7 +7,7 @@
         "summary": {
           ".read": true,
           "$date": {
-            ".write": "newData.exists()",
+            ".write": true,
             ".validate": "$date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.hasChildren(['date','total','present','absent','rate','classes','updatedAt'])",
             "date": {
               ".validate": "newData.isString() && newData.val() === $date"
@@ -55,9 +55,9 @@
         "att": {
           ".read": true,
           "$date": {
-            ".validate": "$date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+            ".write": true,
+            ".validate": "$date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.hasChildren()",
             "$device": {
-              ".write": "newData.exists()",
               ".validate": "$device.matches(/^[a-z0-9]{6,20}$/) && newData.hasChildren(['at','m'])",
               "at": {
                 ".validate": "newData.isNumber()"
