@@ -435,7 +435,7 @@
       $("#subtitle").textContent = "تقرير يوم واحد"; $("#repHead").textContent = long;
       $("#repMeta").textContent = [sp ? "المشرف: " + sp : "", st ? st.t : ""].filter(Boolean).join(" • ");
       renderSummary($("#sumReports"));
-      $("#byClass").innerHTML = classStats().map(x => `<div class="crow"><div class="ct"><span>${esc(x.c)}</span><span>${x.p} / ${x.n}</span></div><div class="bar"><i style="width:${pct(x.p, x.n)}%"></i></div></div>`).join("") || '<div class="empty">لا توجد أقسام.</div>';
+      if ($("#byClass")) $("#byClass").innerHTML = classStats().map(x => `<div class="crow"><div class="ct"><span>${esc(x.c)}</span><span>${x.p} / ${x.n}</span></div><div class="bar"><i style="width:${pct(x.p, x.n)}%"></i></div></div>`).join("") || '<div class="empty">لا توجد أقسام.</div>';
       return;
     }
     $("#subtitle").textContent = "الأيام المحفوظة على هذا الجهاز";
@@ -640,8 +640,8 @@
     const el = $("#cloudBody");
     if (!cloudReady()) { el.innerHTML = `<div class="cloud-stat">${icon("i-cloud-off")}<span>المزامنة غير مفعّلة</span></div><button type="button" class="btn tonal block" id="cldCfg">${icon("i-settings")}إعداد المزامنة</button>`; $("#cldCfg").onclick = cloudSheet; return; }
     const n = Object.keys(cloud.pending).length, st = cloud.busy ? "جارٍ الرفع…" : cloud.err ? cloud.err : !navigator.onLine ? "بلا اتصال بالإنترنت" : n ? `بانتظار رفع ${n} يوم` : "آخر ملخص مرفوع" + (cloud.last ? " الساعة " + cloud.last : "") + " ✓";
-    el.innerHTML = `<div class="cloud-stat">${icon(navigator.onLine && !cloud.err ? "i-cloud" : "i-cloud-off")}<span>${esc(st)}</span></div><div class="cloud-btns"><button type="button" class="btn primary" id="cldUp"${cloud.busy ? " disabled" : ""}>${icon("i-flip")}رفع الحضور</button><button type="button" class="btn tonal" id="cldPullAll">${icon("i-download")}جلب الكل</button><button type="button" class="btn tonal" id="cldList">${icon("i-chart")}تقارير الإدارة</button></div>`;
-    $("#cldUp").onclick = () => { cloud.pending[date] = 1; savePending(); syncNow(false); }; $("#cldPullAll").onclick = pullAllFromCloud; $("#cldList").onclick = cloudList;
+    el.innerHTML = `<div class="cloud-stat">${icon(navigator.onLine && !cloud.err ? "i-cloud" : "i-cloud-off")}<span>${esc(st)}</span></div><div class="cloud-btns"><button type="button" class="btn primary" id="cldPullAll">${icon("i-download")}جلب الكل</button><button type="button" class="btn tonal" id="cldList">${icon("i-chart")}تقارير الإدارة</button></div>`;
+    $("#cldPullAll").onclick = pullAllFromCloud; $("#cldList").onclick = cloudList;
   }
 
   async function pullAllFromCloud() {
