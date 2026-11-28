@@ -115,13 +115,35 @@
   }
   function unregister(id) {
     if (!att[id]) return;
-    delete att[id]; saveAtt(); markPending(date); $("#res").innerHTML = ""; renderAll(); toast("تم إلغاء التسجيل");
+    delete att[id]; saveAtt(); markPending(date); $("#res").innerHTML = ""; renderPcCard(null); renderAll(); toast("تم إلغاء التسجيل");
   }
   const resHTML = r => `<div class="res ${r.k}"><span class="ri">${icon({ ok: "i-check", dup: "i-alert", bad: "i-x" }[r.k])}</span><div class="rt"><b>${esc(r.h)}</b><small>${esc(r.p)}</small></div>${r.k === "ok" ? `<button type="button" data-undo="${r.id}">${icon("i-undo")}تراجع</button>` : ""}</div>`;
+
+  function renderPcCard(r) {
+    const el = $("#pcCard"); if (!el) return;
+    if (!r) {
+      el.className = "pc-card";
+      el.innerHTML = `<div class="pc-idle">${icon("i-scan")}<h3>جاهز لقراءة البطاقات (قارئ QR / إدخال يدوي)</h3><p>مرّر بطاقة التلميذ أمام قارئ الباركود، أو اضغط «تسجيل يدوي» أدناه.</p></div>`;
+      return;
+    }
+    el.className = "pc-card " + r.k;
+    const bt = r.k === "ok" ? "تم تسجيل الحضور ✓" : r.k === "dup" ? "مسجَّل مسبقًا !" : "بطاقة غير صالحة ✕";
+    const s = r.id ? byId[r.id] : null;
+    if (!s) {
+      el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="pc-badge">${bt}</span></div><h3 style="margin:12px 0 4px;font-size:20px">${esc(r.h)}</h3><p class="muted" style="margin:0">${esc(r.p)}</p>`;
+      return;
+    }
+    const ini = (s[1][0] || "") + (s[2][0] || "");
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="pc-badge">${bt}</span><div style="display:flex;align-items:center;gap:8px"><span class="muted">رقم ${pad3(s[0])}</span>${r.k === "ok" ? `<button type="button" class="btn ghost" style="min-height:32px;padding:4px 10px;color:var(--no)" data-undo="${r.id}">${icon("i-undo")}تراجع</button>` : ""}</div></div>
+      <div class="pc-stu"><div class="pc-av">${esc(ini)}</div><div><div class="pc-name">${esc(s[1] + " " + s[2])}</div><div class="pc-sub">${esc(roster.C[s[3]])}</div></div></div>
+      <div class="pc-meta"><div class="pc-kv"><span>القسم</span><b>${esc(roster.C[s[3]])}</b></div><div class="pc-kv"><span>ساعة الدخول</span><b>${esc(att[s[0]] || "—")}</b></div><div class="pc-kv"><span>تاريخ الازدياد</span><b><bdi>${esc(s[4] || "غير مسجّل")}</bdi></b></div><div class="pc-kv"><span>مكان الازدياد</span><b>${esc(s[5] || "غير مسجّل")}</b></div></div>`;
+  }
+  renderPcCard(null);
+
   function showResult(r) {
     const vp = $("#viewport"); vp.classList.remove("is-ok", "is-dup", "is-bad"); vp.classList.add("is-" + r.k);
     clearTimeout(showResult.a); showResult.a = setTimeout(() => vp.classList.remove("is-ok", "is-dup", "is-bad"), 1500);
-    $("#res").innerHTML = resHTML(r); clearTimeout(showResult.b); showResult.b = setTimeout(() => { $("#res").innerHTML = ""; }, 4500);
+    renderPcCard(r); $("#res").innerHTML = resHTML(r); clearTimeout(showResult.b); showResult.b = setTimeout(() => { $("#res").innerHTML = ""; }, 4500);
     renderAll();
   }
   const LATIN_ID = raw => { const n = LATIN(String(raw)).trim(); const m = n.match(/(?:id|serial|num|card)\s*[=:]\s*(\d+)/i) || (/^\d+$/.test(n) ? [n, n] : n.match(/\d+/)); return m ? parseInt(m[1] || m[0], 10) : -1; };
@@ -187,12 +209,12 @@
       busy = false;
     }, detector ? 200 : 170);
   }
-  function stopCam() {
+  function stopCam() { $("#viewport").classList.remove("cam-on"); if ($(".scanner")) $(".scanner").classList.remove("cam-active");
     scanning = false; clearInterval(loop); loop = 0;
     if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) { /* لا شيء */ } stream = null; }
     $("#reader").replaceChildren(); $("#viewport").classList.remove("live"); $("#vpTools").hidden = true; $("#camMsg").textContent = "";
   }
-  $("#camStart").onclick = startCam; $("#camStop").onclick = stopCam;
+  $("#camStart").onclick = startCam; if ($("#camDeskBtn")) $("#camDeskBtn").onclick = () => { $("#viewport").classList.add("cam-on"); $(".scanner").classList.add("cam-active"); startCam(); }; $("#camStop").onclick = stopCam;
   $("#camFlip").onclick = async () => { facing = facing === "environment" ? "user" : "environment"; stopCam(); await startCam(); };
   $("#camTorch").onclick = async () => {
     try { const t = stream.getVideoTracks()[0]; torchOn = !torchOn; await t.applyConstraints({ advanced: [{ torch: torchOn }] }); $("#camTorch").classList.toggle("on", torchOn); } catch (e) { torchOn = false; toast("المصباح غير متاح على هذا الجهاز"); }
@@ -618,14 +640,14 @@
     const el = $("#cloudBody");
     if (!cloudReady()) { el.innerHTML = `<div class="cloud-stat">${icon("i-cloud-off")}<span>المزامنة غير مفعّلة</span></div><button type="button" class="btn tonal block" id="cldCfg">${icon("i-settings")}إعداد المزامنة</button>`; $("#cldCfg").onclick = cloudSheet; return; }
     const n = Object.keys(cloud.pending).length, st = cloud.busy ? "جارٍ الرفع…" : cloud.err ? cloud.err : !navigator.onLine ? "بلا اتصال بالإنترنت" : n ? `بانتظار رفع ${n} يوم` : "آخر ملخص مرفوع" + (cloud.last ? " الساعة " + cloud.last : "") + " ✓";
-    el.innerHTML = `<div class="cloud-stat">${icon(navigator.onLine && !cloud.err ? "i-cloud" : "i-cloud-off")}<span>${esc(st)}</span></div><div class="cloud-btns"><button type="button" class="btn primary" id="cldUp"${cloud.busy ? " disabled" : ""}>${icon("i-flip")}رفع الحضور</button><button type="button" class="btn tonal" id="cldList">${icon("i-chart")}تقارير الإدارة</button></div>`;
-    $("#cldUp").onclick = () => { cloud.pending[date] = 1; savePending(); syncNow(false); }; $("#cldList").onclick = cloudList;
+    el.innerHTML = `<div class="cloud-stat">${icon(navigator.onLine && !cloud.err ? "i-cloud" : "i-cloud-off")}<span>${esc(st)}</span></div><div class="cloud-btns"><button type="button" class="btn primary" id="cldUp"${cloud.busy ? " disabled" : ""}>${icon("i-flip")}رفع الحضور</button><button type="button" class="btn tonal" id="cldPullAll">${icon("i-download")}جلب الكل</button><button type="button" class="btn tonal" id="cldList">${icon("i-chart")}تقارير الإدارة</button></div>`;
+    $("#cldUp").onclick = () => { cloud.pending[date] = 1; savePending(); syncNow(false); }; $("#cldPullAll").onclick = pullAllFromCloud; $("#cldList").onclick = cloudList;
   }
 
   async function pullAllFromCloud() {
     if (!cloudReady()) return cloudSheet();
     if (!navigator.onLine) return toast("لا يوجد اتصال بالإنترنت");
-    const btn = $("#pullAllBtn"); btn.disabled = true; const oldTxt = btn.textContent; btn.textContent = "جارٍ الجلب…";
+    const btn = $("#cldPullAll"); if (btn) { btn.disabled = true; btn.dataset.old = btn.textContent; btn.textContent = "جارٍ الجلب…"; }
     try {
       const r = await fetch(cloudUrl(".json?orderBy=%22%24key%22&limitToLast=60"));
       if (!r.ok) throw new Error("HTTP_" + r.status);
@@ -639,9 +661,9 @@
       renderAll();
       toast(updated ? `تم جلب وتحديث ${updated} تقرير من السحابة` : (keys.length ? "جميع التقارير محدّثة بالفعل ✓" : "لا توجد تقارير في السحابة بعد"));
     } catch (e) { toast("تعذّر جلب التقارير — تحقّق من الاتصال وقواعد Firebase"); }
-    btn.disabled = false; btn.textContent = oldTxt;
+    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.old || "جلب الكل"; }
   }
-  $("#pullAllBtn").onclick = pullAllFromCloud;
+
 
   async function cloudList() {
     if (!cloudReady()) return cloudSheet();
@@ -717,7 +739,6 @@
     $("#setSupVal").textContent = supName || "غير محدد";
     $("#setCloudVal").textContent = !cloudReady() ? "غير مفعّل" : cloud.cfg.auto ? "مفعّل — رفع تلقائي" : "مفعّل — رفع يدوي";
     const lb = rawGet("last_backup"); $("#setBackupVal").textContent = lb ? "آخر نسخة: " + new Date(lb).toLocaleDateString("ar-DZ-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }) : "لم تُنشأ نسخة بعد";
-    $("#setResetVal").textContent = `${fmtDate(date, { day: "numeric", month: "long", year: "numeric" })} — ${Object.keys(att).length} تسجيل`;
     $("#setInstall").hidden = isStandalone() || !(state.installEvt || /iphone|ipad|ipod|android/i.test(navigator.userAgent)); $("#ver").textContent = CFG.version;
   }
   const isStandalone = () => matchMedia("(display-mode:standalone)").matches || navigator.standalone === true;
@@ -752,11 +773,7 @@
   };
 
   /* خطر: مسح اليوم / القائمة الأصلية */
-  $("#setResetDay").onclick = async () => {
-    if (!Object.keys(att).length) return toast("لا توجد تسجيلات في هذا التاريخ");
-    if (!await ask({ title: "مسح تسجيلات اليوم؟", msg: `سيتم حذف ${Object.keys(att).length} تسجيل ليوم ${fmtDate(date, { day: "numeric", month: "long", year: "numeric" })} نهائيًا.`, ok: "مسح التسجيلات", danger: true })) return;
-    att = {}; saveAtt(); markPending(date); $("#res").innerHTML = ""; renderAll(); toast("تم مسح تسجيلات اليوم");
-  };
+
   $("#setRestoreList").onclick = async () => {
     if (!await ask({ title: "استعادة القائمة الأصلية؟", msg: "سيتم تجاهل كل الإضافات والتعديلات وحالات الحذف، واستعادة القائمة الأصلية للتلاميذ.", ok: "استعادة", danger: true })) return;
     const orig = store.get("roster_orig", null) || window.ROSTER_PLAIN;

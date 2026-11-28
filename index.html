@@ -118,6 +118,7 @@
       <section id="v-today" class="view today">
         <div class="col-scan">
           <div class="scanner">
+            <div class="pc-card" id="pcCard"></div>
             <div class="viewport" id="viewport">
               <div id="reader"></div>
               <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -135,6 +136,7 @@
             </div>
             <p class="cam-msg" id="camMsg" role="status"></p>
             <div class="quick">
+              <button type="button" class="btn tonal d-only" id="camDeskBtn"><svg class="ic"><use href="#i-camera"/></svg>كاميرا</button>
               <button type="button" class="btn tonal" id="btnManual"><svg class="ic"><use href="#i-keyboard"/></svg><span><span class="lb-long">تسجيل </span>يدوي</span></button>
               <label class="btn tonal" for="fileShot"><svg class="ic"><use href="#i-image"/></svg>من صورة</label>
               <button type="button" class="btn tonal m-only" id="btnRecent"><svg class="ic"><use href="#i-clock"/></svg>السجل</button>
@@ -171,7 +173,7 @@
         <!-- قائمة التقارير: كل يوم بطاقة مستقلة -->
         <div id="repList">
           <section class="panel" id="cloudPanel"><div id="cloudBody"></div></section>
-          <div class="sec-row"><h2>التقارير المحفوظة</h2><div style="display:flex;align-items:center;gap:8px"><span class="muted" id="daysCount"></span><button type="button" class="btn tonal" id="pullAllBtn" style="min-height:34px;padding:4px 12px;font-size:12.5px">جلب الكل</button></div></div>
+          <div class="sec-row"><h2>التقارير المحفوظة</h2><span class="muted" id="daysCount"></span></div>
           <div id="days" class="daycards"></div>
           <button type="button" class="btn ghost block" id="daysMore" hidden></button>
         </div>
@@ -214,18 +216,10 @@
           </section>
 
           <section class="group">
-            <h2>المزامنة مع الإدارة</h2>
-            <div class="cells">
-              <button type="button" class="cell" id="setCloud"><span class="cell-ic"><svg class="ic"><use href="#i-cloud"/></svg></span><span class="cell-t"><b>المزامنة مع الإدارة</b><small id="setCloudVal">غير مفعّل</small></span><svg class="ic chev"><use href="#i-chev-l"/></svg></button>
-              <div class="cell static note"><span class="cell-ic ok"><svg class="ic"><use href="#i-shield"/></svg></span><span class="cell-t"><small>يُرفع الرقم التسلسلي للتلميذ ووقت الحضور وأعداد الأقسام فقط. أسماء التلاميذ لا تُرفع أبدًا، وتُبنى في التقرير من القائمة المحلية.</small></span></div>
-            </div>
-          </section>
-
-          <section class="group">
             <h2>البيانات</h2>
             <div class="cells">
-              <button type="button" class="cell" id="setBackup"><span class="cell-ic"><svg class="ic"><use href="#i-download"/></svg></span><span class="cell-t"><b>نسخة احتياطية</b><small id="setBackupVal">لم تُنشأ نسخة بعد</small></span><svg class="ic chev"><use href="#i-chev-l"/></svg></button>
-              <button type="button" class="cell" id="setRestore"><span class="cell-ic"><svg class="ic"><use href="#i-upload"/></svg></span><span class="cell-t"><b>استعادة من نسخة احتياطية</b><small>ملف JSON</small></span><svg class="ic chev"><use href="#i-chev-l"/></svg></button>
+              <button type="button" class="cell" id="setBackup"><span class="cell-ic"><svg class="ic"><use href="#i-download"/></svg></span><span class="cell-t"><b>حفظ نسخة بيانات</b><small id="setBackupVal">لم تُنشأ نسخة بعد</small></span><svg class="ic chev"><use href="#i-chev-l"/></svg></button>
+              <button type="button" class="cell" id="setRestore"><span class="cell-ic"><svg class="ic"><use href="#i-upload"/></svg></span><span class="cell-t"><b>استعادة نسخة محفوظة</b><small>ملف احتياطي للبيانات</small></span><svg class="ic chev"><use href="#i-chev-l"/></svg></button>
             </div>
           </section>
 
@@ -237,13 +231,14 @@
             </div>
           </section>
 
-          <section class="group danger">
-            <h2>منطقة الخطر</h2>
-            <div class="cells">
-              <button type="button" class="cell" id="setResetDay"><span class="cell-ic"><svg class="ic"><use href="#i-trash"/></svg></span><span class="cell-t"><b>مسح تسجيلات اليوم المحدد</b><small id="setResetVal"></small></span></button>
-              <button type="button" class="cell" id="setRestoreList"><span class="cell-ic"><svg class="ic"><use href="#i-restore"/></svg></span><span class="cell-t"><b>استعادة القائمة الأصلية</b><small>يتجاهل كل الإضافات والتعديلات والحذف</small></span></button>
+          <details class="group adv-grp">
+            <summary>إعدادات متقدمة (للإدارة)</summary>
+            <div class="cells" style="margin-top:8px">
+              <button type="button" class="cell" id="setCloud"><span class="cell-ic"><svg class="ic"><use href="#i-cloud"/></svg></span><span class="cell-t"><b>المزامنة مع الإدارة (Firebase)</b><small id="setCloudVal">غير مفعّل</small></span><svg class="ic chev"><use href="#i-chev-l"/></svg></button>
+              <div class="cell static note"><span class="cell-ic ok"><svg class="ic"><use href="#i-shield"/></svg></span><span class="cell-t"><small>يُرفع الرقم التسلسلي للتلميذ ووقت الحضور وأعداد الأقسام فقط. أسماء التلاميذ لا تُرفع أبدًا.</small></span></div>
+              <button type="button" class="cell danger-cell" id="setRestoreList"><span class="cell-ic"><svg class="ic"><use href="#i-restore"/></svg></span><span class="cell-t"><b>استعادة القائمة الأصلية</b><small>يتجاهل كل الإضافات والتعديلات والحذف</small></span></button>
             </div>
-          </section>
+          </details>
         </div>
         <p class="credit">جميع الحقوق محفوظة © 2026-2027 — الأستاذ محمد جحافي • أكاديمية الإعلام الآلي</p>
       </section>

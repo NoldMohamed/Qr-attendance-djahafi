@@ -1,5 +1,5 @@
 /* Service Worker — تحديث تلقائي عند توفر الإنترنت وعمل فوري من الكاش عند انقطاعه */
-const VERSION = "canteen-v10-2.3.6";
+const VERSION = "canteen-v10-2.3.7";
 const PRECACHE = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png",
   "assets/app.css", "assets/config.js", "assets/roster.enc.js", "assets/export.js", "assets/app.js"];
 const OPTIONAL = ["assets/vendor/jsQR.js"];
